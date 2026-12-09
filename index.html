@@ -14,9 +14,90 @@
     <link rel="preload" href="/assets/manrope.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preconnect" href="https://prod.spline.design" />
     <link rel="preconnect" href="https://cdn.spline.design" />
+    <style>
+      .opening-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 20px;
+        background: #030303;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 450ms ease, visibility 0s 450ms;
+      }
+
+      [data-opening="loading"] .opening-screen {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: none;
+      }
+
+      .opening-screen img {
+        width: 76px;
+        height: 76px;
+      }
+
+      .opening-progress {
+        width: 148px;
+        height: 5px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: linear-gradient(#0e1012, #292d31);
+        box-shadow: inset 0 1px 0 #ffffff12;
+      }
+
+      .opening-progress::before {
+        content: '';
+        display: block;
+        width: 44%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(110deg, #555d65 0%, #adb7bf 24%, #f1f5f8 48%, #afb9c2 64%, #5d666f 100%);
+        box-shadow: inset 0 1px 0 #ffffff8c, inset 0 -1px 0 #30363d;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .opening-progress::before {
+          animation: chrome-sweep 1.35s cubic-bezier(.42, 0, .58, 1) infinite paused;
+        }
+
+        [data-opening="loading"] .opening-progress::before {
+          animation-play-state: running;
+        }
+      }
+
+      @keyframes chrome-sweep {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(230%); }
+      }
+    </style>
+    <script>
+      // Start before the main bundle and release the page even if it fails to load.
+      if ((!location.hash || location.hash === '#home') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const page = document.documentElement;
+        page.dataset.opening = 'loading';
+        const reveal = () => document.dispatchEvent(new Event('home-ready'));
+        const deadline = setTimeout(reveal, 3200);
+        document.addEventListener('focusin', reveal, { once: true });
+        document.addEventListener('home-ready', () => {
+          clearTimeout(deadline);
+          document.removeEventListener('focusin', reveal);
+          page.dataset.opening = 'complete';
+        }, { once: true });
+      }
+    </script>
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>
+    <div class="opening-screen" aria-hidden="true">
+      <img src="/assets/eysis-logo.png" alt="" width="76" height="76" />
+      <span class="opening-progress"></span>
+    </div>
     <a class="skip-link" href="#main">Skip to content</a>
     <div id="scene" aria-hidden="true">
       <picture class="scene-poster"><source media="(max-width: 809px)" srcset="/assets/scene-mobile.webp" /><img src="/assets/scene-desktop.webp" alt="" fetchpriority="high" /></picture>
