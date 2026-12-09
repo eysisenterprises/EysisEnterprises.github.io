@@ -14,13 +14,22 @@ let viewer;
 let currentScene;
 let sceneRequest = 0;
 
+function revealHome() {
+  if (document.documentElement.dataset.opening === 'loading') {
+    document.dispatchEvent(new Event('home-ready'));
+  }
+}
+
 // shortcut: the exact reference animation uses its published Spline assets; replace with an owned scene before public commercial use.
 async function loadScene() {
   const request = ++sceneRequest;
   if (viewer) { viewer.unload(); viewer.remove(); viewer = null; }
   scene.classList.remove('ready');
   currentScene = sceneForWidth(innerWidth);
-  if (reducedMotion.matches) return;
+  if (reducedMotion.matches) {
+    revealHome();
+    return;
+  }
   try {
     await import(/* @vite-ignore */ 'https://cdn.spline.design/@splinetool/viewer@2.0.184/build/spline-viewer.js');
     if (request !== sceneRequest) return;
@@ -35,17 +44,24 @@ async function loadScene() {
       }
       limitSceneResolution(loadedViewer, devicePixelRatio);
       scene.classList.add('ready');
+      revealHome();
     });
     const showPoster = () => {
       if (request === sceneRequest) scene.classList.remove('ready');
     };
     viewer.addEventListener('load-start', showPoster);
     viewer.addEventListener('unload', showPoster);
-    viewer.addEventListener('splineerror', showPoster);
+    viewer.addEventListener('splineerror', () => {
+      if (request !== sceneRequest) return;
+      showPoster();
+      revealHome();
+    });
     mount.replaceChildren(viewer);
   } catch {
     // The static scene remains visible when WebGL or the external runtime is unavailable.
+    if (request !== sceneRequest) return;
     scene.classList.remove('ready');
+    revealHome();
   }
 }
 
@@ -62,14 +78,14 @@ if (scene) {
   reducedMotion.addEventListener('change', loadScene);
 }
 
-reducedMotion.addEventListener('change', setupMotion);
+reducedMotion.addEventListener('change', () => setupMotion());
 
 let motionContext;
-function setupMotion() {
+function setupMotion(animateHero = false) {
   motionContext?.revert();
   if (reducedMotion.matches) return;
   motionContext = gsap.context(() => {
-    if (scene) {
+    if (scene && animateHero) {
       gsap.from('.line > span', { yPercent: 110, duration: 1.15, stagger: .13, ease: 'power3.out', delay: .15 });
       gsap.from('.hero-enter', { opacity: 0, y: 15, duration: 1, stagger: .15, delay: .5, ease: 'power2.out' });
     }
@@ -79,7 +95,12 @@ function setupMotion() {
     }));
   });
 }
-setupMotion();
+const opening = document.documentElement.dataset.opening;
+if (opening === 'loading') {
+  document.addEventListener('home-ready', () => setupMotion(true), { once: true });
+} else {
+  setupMotion(opening !== 'complete');
+}
 document.fonts.ready.then(() => ScrollTrigger.refresh());
 
 const menu = document.querySelector('#mobile-menu');
